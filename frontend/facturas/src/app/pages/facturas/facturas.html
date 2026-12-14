@@ -1,0 +1,234 @@
+<div class="contenedor-listado invisible no-print">
+  <div class="cabecera-listado">
+    <h2>Listado de facturas</h2>
+    <button type="button" class="btn-secundario" (click)="cargarFacturas()">
+      Actualizar listado
+    </button>
+  </div>
+
+  <p *ngIf="cargandoListado" class="estado-info">Cargando facturas...</p>
+  <p *ngIf="errorMensaje" class="estado-error">{{ errorMensaje }}</p>
+
+  <table class="tabla" *ngIf="!cargandoListado && facturas.length > 0">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Número de factura</th>
+        <th>Fecha</th>
+        <th>Cliente</th>
+        <th>Subtotal</th>
+        <th>IVA</th>
+        <th>Total</th>
+        <th>Estado</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      <tr
+        *ngFor="let factura of facturas"
+        [class.fila-activa]="facturaSeleccionada?.id_factura === factura.id_factura"
+      >
+        <td>{{ factura.id_factura }}</td>
+        <td>{{ factura.numero_factura }}</td>
+        <td>{{ formatearFecha(factura.fecha_emision) }}</td>
+        <td>{{ factura.cliente }}</td>
+        <td>{{ aNumero(factura.subtotal) | currency : 'USD' }}</td>
+        <td>{{ aNumero(factura.iva) | currency : 'USD' }}</td>
+        <td><strong>{{ aNumero(factura.total) | currency : 'USD' }}</strong></td>
+        <td>
+          <span class="badge">{{ factura.estado || 'EMITIDA' }}</span>
+        </td>
+        <td class="acciones">
+          <button
+            type="button"
+            class="btn-ver"
+            (click)="seleccionarFactura(factura.id_factura)"
+            [disabled]="cargandoFacturaId === factura.id_factura"
+          >
+            Vista previa
+          </button>
+
+          <button
+            type="button"
+            class="btn-preview-pdf"
+            (click)="verPDF(factura.id_factura)"
+            [disabled]="cargandoFacturaId === factura.id_factura"
+          >
+            Ver PDF
+          </button>
+
+          <button
+            type="button"
+            class="btn-pdf"
+            (click)="descargarPDF(factura.id_factura)"
+            [disabled]="cargandoFacturaId === factura.id_factura"
+          >
+            {{
+              cargandoFacturaId === factura.id_factura
+                ? 'Generando...'
+                : 'Descargar PDF'
+            }}
+          </button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p *ngIf="!cargandoListado && !errorMensaje && facturas.length === 0" class="estado-info">
+    No hay facturas registradas en la base de datos.
+  </p>
+</div>
+
+<div class="barra-acciones-preview no-print" *ngIf="facturaSeleccionada">
+  <button type="button" class="btn-secundario" (click)="imprimir()">
+    Imprimir factura
+  </button>
+  <button
+    type="button"
+    class="btn-preview-pdf"
+    (click)="verPDF(facturaSeleccionada.id_factura)"
+  >
+    Abrir reporte PDF (JS)
+  </button>
+  <button
+    type="button"
+    class="btn-pdf"
+    (click)="descargarPDF(facturaSeleccionada.id_factura)"
+  >
+    Descargar reporte PDF (JS)
+  </button>
+</div>
+
+<div class="factura" *ngIf="facturaSeleccionada as fac">
+  <table class="encabezado">
+    <tr>
+      <td>
+        <h1>{{ fac.nombre_comercial || fac.empresa }}</h1>
+        <strong>{{ fac.empresa }}</strong>
+        <p>Dirección: {{ fac.direccion_matriz || 'No registrada' }}</p>
+        <p *ngIf="fac.telefono_empresa">Teléfono: {{ fac.telefono_empresa }}</p>
+        <p>Obligado a llevar contabilidad: {{ fac.obligado_contabilidad || 'SÍ' }}</p>
+      </td>
+
+      <td>
+        <h2>FACTURA</h2>
+        <p><strong>RUC:</strong> {{ fac.ruc || 'N/A' }}</p>
+        <p><strong>Nro.:</strong> {{ fac.numero_factura }}</p>
+        <p><strong>Emisión:</strong> {{ formatearFecha(fac.fecha_emision) }}</p>
+        <p><strong>Estado:</strong> {{ fac.estado || 'EMITIDA' }}</p>
+        <p><strong>Ambiente:</strong> {{ fac.ambiente || 'PRUEBAS' }}</p>
+        <p><strong>Tipo de emisión:</strong> {{ fac.tipo_emision || 'NORMAL' }}</p>
+      </td>
+    </tr>
+  </table>
+
+  <h3>Datos del cliente</h3>
+
+  <table class="datos-cliente">
+    <tr>
+      <th>Cliente:</th>
+      <td>{{ fac.cliente }}</td>
+      <th>Identificación:</th>
+      <td>{{ fac.identificacion }}</td>
+    </tr>
+    <tr>
+      <th>Dirección:</th>
+      <td>{{ fac.direccion_cliente || 'No registrada' }}</td>
+      <th>Teléfono:</th>
+      <td>{{ fac.telefono_cliente || 'No registrado' }}</td>
+    </tr>
+    <tr>
+      <th>Correo:</th>
+      <td colspan="3">{{ fac.correo_cliente || 'No registrado' }}</td>
+    </tr>
+  </table>
+
+  <h3>Detalle de factura</h3>
+
+  <table class="detalle">
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Descripción</th>
+        <th>Cantidad</th>
+        <th>Precio unitario</th>
+        <th>Descuento</th>
+        <th>Subtotal</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      <tr *ngFor="let item of fac.detalles">
+        <td>{{ obtenerCodigoDetalle(item) }}</td>
+        <td class="texto-izq">{{ obtenerDescripcionDetalle(item) }}</td>
+        <td class="texto-der">{{ formatearCantidad(item.cantidad) }}</td>
+        <td class="texto-der">{{ formatearMoneda(obtenerPrecioUnitarioDetalle(item)) }}</td>
+        <td class="texto-der">{{ formatearMoneda(item.descuento) }}</td>
+        <td class="texto-der">{{ formatearMoneda(obtenerSubtotalDetalle(item)) }}</td>
+      </tr>
+      <tr *ngIf="!fac.detalles || fac.detalles.length === 0">
+        <td colspan="6">Sin productos registrados en el detalle.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <ng-container *ngIf="calcularTotales(fac) as tot">
+    <table class="totales">
+      <tr>
+        <th>Subtotal IVA {{ tot.porcentajeIva }}%</th>
+        <td>{{ formatearMoneda(tot.subtotalIva) }}</td>
+      </tr>
+      <tr>
+        <th>Subtotal IVA 0%</th>
+        <td>{{ formatearMoneda(tot.subtotalCero) }}</td>
+      </tr>
+      <tr>
+        <th>Subtotal sin impuestos</th>
+        <td>{{ formatearMoneda(tot.subtotal) }}</td>
+      </tr>
+      <tr>
+        <th>Descuento</th>
+        <td>{{ formatearMoneda(tot.descuento) }}</td>
+      </tr>
+      <tr>
+        <th>IVA {{ tot.porcentajeIva }}%</th>
+        <td>{{ formatearMoneda(tot.iva) }}</td>
+      </tr>
+      <tr>
+        <th>Propina</th>
+        <td>{{ formatearMoneda(tot.propina) }}</td>
+      </tr>
+      <tr class="total">
+        <th>VALOR TOTAL</th>
+        <td>{{ formatearMoneda(tot.total) }}</td>
+      </tr>
+    </table>
+  </ng-container>
+
+  <h3>Forma de pago</h3>
+
+  <table class="detalle">
+    <thead>
+      <tr>
+        <th>Forma de pago</th>
+        <th>Valor</th>
+        <th>Plazo</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let pago of fac.pagos">
+        <td class="texto-izq">{{ obtenerNombrePago(pago) }}</td>
+        <td class="texto-der">{{ formatearMoneda(obtenerValorPago(pago)) }}</td>
+        <td>{{ obtenerPlazoPago(pago) }}</td>
+      </tr>
+      <tr *ngIf="!fac.pagos || fac.pagos.length === 0">
+        <td colspan="3">Sin formas de pago registradas.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="pie">
+    Gracias por su compra. Reporte generado con JavaScript (jsPDF).
+  </p>
+</div>
